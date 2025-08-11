@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Colourful Chess</title>
+    <!-- Use Font Awesome for chess piece icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        /* General styling for the colourful background and layout */
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #ff9a8b, #ff6a88, #ff99ac, #d4a9ff);
+            background-size: 400% 400%;
+            animation: gradient-animation 15s ease infinite;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            color: #333;
+        }
+
+        @keyframes gradient-animation {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* Container for the game board and messages */
+        .game-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: rgba(255, 255, 255, 0.9);
+            padding: 20px;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+            backdrop-filter: blur(5px);
+        }
+
+        /* Styling for the game board */
+        #chessboard {
+            display: grid;
+            grid-template-columns: repeat(8, 60px);
+            grid-template-rows: repeat(8, 60px);
+            border: 4px solid #333;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: inset 0 0 15px rgba(0, 0, 0, 0.3);
+            margin-top: 20px;
+            transition: transform 0.3s ease;
+        }
+
+        #chessboard:hover {
+            transform: scale(1.01);
+        }
+
+        /* Square styling - the colourful part of the board */
+        .square {
+            width: 60px;
+            height: 60px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 32px;
+            cursor: pointer;
+            transition: background-color 0.2s ease, transform 0.1s ease;
+        }
+
+        .square.light {
+            background-color: #f7e1b5; /* A light, warm color */
+        }
+
+        .square.dark {
+            background-color: #8c6a51; /* A dark, earthy color */
+        }
+
+        .square:hover {
+            transform: scale(1.05);
+            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.2);
+        }
+
+        /* Active piece styling */
+        .square.selected {
+            background-color: #4CAF50 !important; /* Green for selected piece */
+            transform: scale(1.1);
+        }
+
+        /* Possible move styling */
+        .square.possible-move {
+            background-color: #81c784 !important; /* Lighter green for possible moves */
+            border: 2px solid #388e3c;
+        }
+        
+        .square.possible-move.has-piece {
+            background-color: #e57373 !important; /* Red for captures */
+        }
+
+        /* Piece styling */
+        .piece {
+            user-select: none;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.3);
+            pointer-events: none; /* Prevents clicks on the piece itself */
+        }
+
+        .piece.white {
+            color: #f0f0f0; /* Off-white for white pieces */
+        }
+
+        .piece.black {
+            color: #333333; /* Dark grey for black pieces */
+        }
+        
+        .piece i {
+            /* Font awesome icons look like pieces, let's use them for a great look */
+            font-size: 38px;
+            line-height: 1;
+        }
+
+        /* Game message box */
+        #status-message {
+            margin-top: 20px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            text-align: center;
+            padding: 10px 20px;
+            background: rgba(255, 255, 255, 0.8);
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Responsive design for smaller screens */
+        @media (max-width: 600px) {
+            #chessboard {
+                grid-template-columns: repeat(8, 40px);
+                grid-template-rows: repeat(8, 40px);
+            }
+
+            .square {
+                width: 40px;
+                height: 40px;
+                font-size: 24px;
+            }
+            .piece i {
+                font-size: 28px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1>Colourful Chess</h1>
+        <div id="status-message">White's Turn</div>
+        <div id="chessboard"></div>
+    </div>
+
+    <script>
+        // Use Font Awesome classes for the pieces
+        const pieceIcons = {
+            'R': 'fas fa-chess-rook', 'N': 'fas fa-chess-knight', 'B': 'fas fa-chess-bishop',
+            'Q': 'fas fa-chess-queen', 'K': 'fas fa-chess-king', 'P': 'fas fa-chess-pawn',
+            'r': 'fas fa-chess-rook', 'n': 'fas fa-chess-knight', 'b': 'fas fa-chess-bishop',
+            'q': 'fas fa-chess-queen', 'k': 'fas fa-chess-king', 'p': 'fas fa-chess-pawn'
+        };
+
+        // Represents the initial board state with standard FEN notation
+        let board = [
+            ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'],
+            ['p', 'p', 'p', 'p', 'p', 'p', 'p', 'p'],
+            ['', '', '', '', '', '', '', ''],
+            ['', '', '', '', '', '', '', ''],
+            ['', '', '', '', '', '', '', ''],
+            ['', '', '', '', '', '', '', ''],
+            ['P', 'P', 'P', 'P', 'P', 'P', 'P', 'P'],
+            ['R', 'N', 'B', 'Q', 'K', 'B', 'N', 'R']
+        ];
+
+        let turn = 'white';
+        let selectedPiece = null;
+        let possibleMoves = [];
+        const chessboardEl = document.getElementById('chessboard');
+        const statusMessageEl = document.getElementById('status-message');
+
+        // Function to draw the board and pieces
+        function drawBoard() {
+            chessboardEl.innerHTML = ''; // Clear the board
+            for (let i = 0; i < 8; i++) {
+                for (let j = 0; j < 8; j++) {
+                    const squareEl = document.createElement('div');
+                    squareEl.className = 'square ' + (((i + j) % 2 === 0) ? 'light' : 'dark');
+                    squareEl.dataset.row = i;
+                    squareEl.dataset.col = j;
+                    
+                    const piece = board[i][j];
+                    if (piece) {
+                        const pieceEl = document.createElement('div');
+                        const pieceColor = (piece === piece.toUpperCase()) ? 'white' : 'black';
+                        pieceEl.className = `piece ${pieceColor}`;
+                        pieceEl.innerHTML = `<i class="${pieceIcons[piece]}"></i>`;
+                        squareEl.appendChild(pieceEl);
+                    }
+
+                    // Add click event listener to each square
+                    squareEl.addEventListener('click', handleSquareClick);
+                    chessboardEl.appendChild(squareEl);
+                }
+            }
+        }
+
+        // Function to handle clicks on squares
+        function handleSquareClick(event) {
+            const squareEl = event.currentTarget;
+            const row = parseInt(squareEl.dataset.row);
+            const col = parseInt(squareEl.dataset.col);
+
+            // If a piece is selected and the clicked square is a possible move, execute the move
+            if (selectedPiece && isPossibleMove(row, col)) {
+                executeMove(selectedPiece.row, selectedPiece.col, row, col);
+                clearSelection();
+            } else {
+                // Otherwise, select a new piece
+                selectPiece(row, col);
+            }
+        }
+
+        // Function to select a piece and highlight possible moves
+        function selectPiece(row, col) {
+            const piece = board[row][col];
+            if (!piece) {
+                clearSelection();
+                return;
+            }
+
+            const pieceColor = (piece === piece.toUpperCase()) ? 'white' : 'black';
+            if (pieceColor !== turn) {
+                clearSelection();
+                return;
+            }
+
+            // Clear any previous selection
+            clearSelection();
+
+            // Set the new selected piece
+            selectedPiece = { row, col, piece };
+            
+            // Highlight the selected square
+            const squareEl = document.querySelector(`[data-row='${row}'][data-col='${col}']`);
+            squareEl.classList.add('selected');
+
+            // Find and highlight possible moves
+            possibleMoves = getPossibleMoves(row, col);
+            possibleMoves.forEach(move => {
+                const moveEl = document.querySelector(`[data-row='${move[0]}'][data-col='${move[1]}']`);
+                if (moveEl) {
+                    moveEl.classList.add('possible-move');
+                    if (board[move[0]][move[1]]) {
+                        moveEl.classList.add('has-piece');
+                    }
+                }
+            });
+        }
+        
+        // Function to clear the selected piece and highlighted moves
+        function clearSelection() {
+            selectedPiece = null;
+            possibleMoves = [];
+            document.querySelectorAll('.square').forEach(el => {
+                el.classList.remove('selected', 'possible-move', 'has-piece');
+            });
+        }
+        
+        // Function to check if a move is possible
+        function isPossibleMove(row, col) {
+            return possibleMoves.some(move => move[0] === row && move[1] === col);
+        }
+
+        // Function to execute a move
+        function executeMove(startRow, startCol, endRow, endCol) {
+            board[endRow][endCol] = board[startRow][startCol];
+            board[startRow][startCol] = '';
+            
+            // Check for pawn promotion (simple version)
+            if (board[endRow][endCol].toLowerCase() === 'p' && (endRow === 0 || endRow === 7)) {
+                board[endRow][endCol] = (turn === 'white') ? 'Q' : 'q';
+            }
+
+            // Switch turns
+            turn = (turn === 'white') ? 'black' : 'white';
+            statusMessageEl.textContent = `${turn.charAt(0).toUpperCase() + turn.slice(1)}'s Turn`;
+            
+            drawBoard();
+        }
+
+        // --- Move validation logic (Simplified for a basic game) ---
+        function getPossibleMoves(row, col) {
+            const piece = board[row][col];
+            if (!piece) return [];
+            
+            const pieceType = piece.toLowerCase();
+            const isWhite = (piece === piece.toUpperCase());
+            const moves = [];
+
+            // Helper function to check for empty or capturable squares
+            const isValidSquare = (r, c) => {
+                if (r < 0 || r > 7 || c < 0 || c > 7) return false;
+                const targetPiece = board[r][c];
+                if (!targetPiece) return true;
+                const targetIsWhite = (targetPiece === targetPiece.toUpperCase());
+                return targetIsWhite !== isWhite;
+            };
+
+            switch (pieceType) {
+                case 'p': // Pawns
+                    const direction = isWhite ? -1 : 1;
+                    // Single square move
+                    if (isValidSquare(row + direction, col) && !board[row + direction][col]) {
+                        moves.push([row + direction, col]);
+                    }
+                    // Initial two-square move
+                    if ((isWhite && row === 6) || (!isWhite && row === 1)) {
+                        if (!board[row + direction][col] && !board[row + 2 * direction][col]) {
+                            moves.push([row + 2 * direction, col]);
+                        }
+                    }
+                    // Captures
+                    if (isValidSquare(row + direction, col - 1) && board[row + direction][col - 1] && (board[row + direction][col - 1] === board[row + direction][col - 1].toUpperCase()) !== isWhite) {
+                        moves.push([row + direction, col - 1]);
+                    }
+                    if (isValidSquare(row + direction, col + 1) && board[row + direction][col + 1] && (board[row + direction][col + 1] === board[row + direction][col + 1].toUpperCase()) !== isWhite) {
+                        moves.push([row + direction, col + 1]);
+                    }
+                    break;
+                case 'r': // Rooks
+                case 'q': // Queen
+                    // Check horizontal and vertical lines
+                    for (let dr = -1; dr <= 1; dr++) {
+                        for (let dc = -1; dc <= 1; dc++) {
+                            if (dr !== 0 && dc !== 0) continue; // Only check straight lines
+                            if (dr === 0 && dc === 0) continue;
+                            for (let i = 1; i < 8; i++) {
+                                const newRow = row + dr * i;
+                                const newCol = col + dc * i;
+                                if (!isValidSquare(newRow, newCol)) break;
+                                moves.push([newRow, newCol]);
+                                if (board[newRow][newCol]) break; // Stop if a piece is encountered
+                            }
+                        }
+                    }
+                    if (pieceType === 'r') break; // Rooks stop here
+                case 'b': // Bishops
+                case 'q': // Queen
+                    // Check diagonal lines
+                    for (let dr of [-1, 1]) {
+                        for (let dc of [-1, 1]) {
+                            for (let i = 1; i < 8; i++) {
+                                const newRow = row + dr * i;
+                                const newCol = col + dc * i;
+                                if (!isValidSquare(newRow, newCol)) break;
+                                moves.push([newRow, newCol]);
+                                if (board[newRow][newCol]) break; // Stop if a piece is encountered
+                            }
+                        }
+                    }
+                    if (pieceType === 'b') break; // Bishops stop here
+                    break;
+                case 'n': // Knights
+                    const knightMoves = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];
+                    knightMoves.forEach(([dr, dc]) => {
+                        const newRow = row + dr;
+                        const newCol = col + dc;
+                        if (isValidSquare(newRow, newCol)) {
+                            moves.push([newRow, newCol]);
+                        }
+                    });
+                    break;
+                case 'k': // King
+                    const kingMoves = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
+                    kingMoves.forEach(([dr, dc]) => {
+                        const newRow = row + dr;
+                        const newCol = col + dc;
+                        if (isValidSquare(newRow, newCol)) {
+                            moves.push([newRow, newCol]);
+                        }
+                    });
+                    break;
+            }
+
+            return moves;
+        }
+
+        // Initial drawing of the board
+        drawBoard();
+    </script>
+</body>
+  </html>
+  
